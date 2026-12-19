@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kağıt Avı — Takım Yarışı</title>
+<style>
+  :root {
+    --bg: #0f1522; --ink: #eef1f6; --mute: #93a0b5; --card: #182033;
+    --line: #2b3550; --found: #4cd38a; --warn: #f5b942;
+    --red: #ef4444; --blue: #3b82f6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; padding: 16px 14px 48px; max-width: 600px; margin-inline: auto; }
+  h1 { font-size: 25px; margin: 2px 0; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .sub { color: var(--mute); margin: 0 0 12px; font-size: 14px; }
+  .banner { padding: 13px; border-radius: 12px; background: #1f8a4c; color: #fff; font-weight: 700; margin-bottom: 12px; display: none; }
+  .banner.old { background: #5a6577; display: block; }
+  .banner.warn { background: #991b1b; display: block; }
+  .banner.show { display: block; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .clock { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  button, input, select { font: inherit; border-radius: 10px; border: 1px solid var(--line); }
+  button { padding: 8px 12px; background: #23304d; color: var(--ink); cursor: pointer; font-weight: 600; }
+  button.danger { background: #3b1d24; border-color: #7f1d1d; color: #fca5a5; }
+  input, select { padding: 9px 11px; background: #101726; color: var(--ink); }
+  .player-bar { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; }
+  @media (max-width: 480px) { .player-bar { grid-template-columns: 1fr 1fr; } .player-bar button { grid-column: span 2; } }
+  .race-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .team-box { border-radius: 12px; padding: 12px; border: 1px solid var(--line); background: #111827; }
+  .team-box.red { border-color: rgba(239,68,68,.55); }
+  .team-box.blue { border-color: rgba(59,130,246,.55); }
+  .team-score { font-size: 28px; font-weight: 800; }
+  .race-bar { height: 12px; background: #23304d; border-radius: 99px; overflow: hidden; display: flex; margin-top: 10px; }
+  .race-red { background: var(--red); transition: width .35s; }
+  .race-blue { background: var(--blue); transition: width .35s; }
+  .hint { border-left: 4px solid var(--warn); padding: 11px 12px; border-radius: 10px; background: rgba(245,185,66,.1); margin-bottom: 12px; font-size: 14px; line-height: 1.45; }
+  .bar { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; margin-bottom: 12px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--found); transition: width .35s; }
+  svg { width: 100%; height: auto; display: block; border-radius: 12px; background: #182921; border: 1px solid var(--line); }
+  .zone-shape { cursor: pointer; transition: opacity .15s; }
+  .zone-shape:hover { opacity: .9; }
+  .zone-title { font-size: 4.4px; fill: #fff; font-weight: 800; pointer-events: none; text-anchor: middle; paint-order: stroke; stroke: rgba(15,23,42,.65); stroke-width: .7px; }
+  .zone-sub   { font-size: 3.2px; fill: #f1f5f9; font-weight: 700; pointer-events: none; text-anchor: middle; paint-order: stroke; stroke: rgba(15,23,42,.65); stroke-width: .55px; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
+  .tile { background: var(--card); border: 2px dashed var(--line); border-radius: 12px; padding: 12px; text-align: center; }
+  .tile b { display: block; font-size: 26px; }
+  .tile span { display: block; margin-top: 4px; font-size: 13px; color: var(--mute); }
+  .tile.on-red { border: 2px solid var(--red); background: rgba(239,68,68,.14); }
+  .tile.on-blue { border: 2px solid var(--blue); background: rgba(59,130,246,.14); }
+  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+  .list li { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: 9px; background: #111827; border: 1px solid rgba(255,255,255,.06); }
+  .tag-red { color: #fca5a5; font-weight: 700; }
+  .tag-blue { color: #93c5fd; font-weight: 700; }
+  .err { color: #ff7675; margin-top: 10px; font-size: 14px; }
+</style>
+</head>
+<body>
+  <h1>Kağıt Avı</h1>
+  <p class="sub" id="sub">Yükleniyor…</p>
+  <div id="banner" class="banner"></div>
+
+  <div class="panel">
+    <h2>Oyuncu &amp; Takım</h2>
+    <div class="player-bar">
+      <input id="playerInput" type="text" maxlength="24" placeholder="Adın (ör. Efe)">
+      <select id="teamSelect">
+        <option value="red">Kırmızı Takım</option>
+        <option value="blue">Mavi Takım</option>
+      </select>
+      <button onclick="savePlayer()">Kaydet</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="row" style="margin-bottom:8px">
+      <h2 style="margin:0">Takım Yarışı</h2>
+      <span id="leaderText" style="font-size:13px;color:var(--mute)">Berabere</span>
+    </div>
+    <div class="race-grid">
+      <div class="team-box red">
+        <div style="font-size:12px;color:#fca5a5;font-weight:700">Kırmızı Takım</div>
+        <div class="team-score" id="redScore">0</div>
+      </div>
+      <div class="team-box blue">
+        <div style="font-size:12px;color:#93c5fd;font-weight:700">Mavi Takım</div>
+        <div class="team-score" id="blueScore">0</div>
+      </div>
+    </div>
+    <div class="race-bar">
+      <div class="race-red" id="raceRed" style="width:50%"></div>
+      <div class="race-blue" id="raceBlue" style="width:50%"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <div>
+        <div style="font-size:12px;color:var(--mute)">Ortak Süre</div>
+        <div class="clock" id="clock">--:--</div>
+      </div>
+      <div class="btns">
+        <button onclick="startTimer(5)">5 dk</button>
+        <button onclick="startTimer(10)">10 dk</button>
+        <button class="danger" onclick="stopTimer()">Durdur</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="hint" id="zoneHint">Bölgeler yükleniyor…</div>
+  <div class="bar"><i id="fill"></i></div>
+
+  <div class="panel">
+    <h2>Alan Haritası (Bölgelere tıkla)</h2>
+    <svg id="map" viewBox="0 0 100 136" aria-label="Tepeşehir Konutları Krokisi">
+      <g id="zonesLayer"></g>
+    </svg>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="panel" style="margin-top:12px">
+    <h2>Oyuncu Sıralaması</h2>
+    <ul class="list" id="leaderboard"></ul>
+  </div>
+
+  <div class="panel">
+    <h2>Son Bulunanlar</h2>
+    <ul class="list" id="historyList"></ul>
+  </div>
+
+  <div class="err" id="err"></div>
+
+<script>
+const grid = document.getElementById('grid');
+const sub = document.getElementById('sub');
+const fill = document.getElementById('fill');
+const err = document.getElementById('err');
+const banner = document.getElementById('banner');
+const clockEl = document.getElementById('clock');
+const zoneHint = document.getElementById('zoneHint');
+const zonesLayer = document.getElementById('zonesLayer');
+const playerInput = document.getElementById('playerInput');
+const teamSelect = document.getElementById('teamSelect');
+
+let latest = null;
+let localRemaining = 0;
+
+function loadPlayer() {
+  playerInput.value = localStorage.getItem('ka_player') || '';
+  teamSelect.value = localStorage.getItem('ka_team') || 'red';
+}
+function savePlayer() {
+  localStorage.setItem('ka_player', playerInput.value.trim());
+  localStorage.setItem('ka_team', teamSelect.value);
+  banner.className = 'banner show';
+  banner.textContent = `Oyuncu kaydedildi: ${playerInput.value.trim() || 'Anonim'} (${teamSelect.value === 'blue' ? 'Mavi' : 'Kırmızı'})`;
+}
+function getPlayerPayload() {
+  return {
+    player: (localStorage.getItem('ka_player') || playerInput.value || '').trim() || 'Anonim',
+    team: localStorage.getItem('ka_team') || teamSelect.value || 'red'
+  };
+}
+
+function fmt(sec) {
+  const s = Math.max(0, sec | 0);
+  return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+}
+
+function renderMap(data) {
+  zonesLayer.textContent = '';
+  const zoneCards = data.zoneCards || {};
+  const activeZones = data.zones.filter(z => (zoneCards[z.id] || []).length > 0);
+  zoneHint.textContent = activeZones.length
+    ? 'Kalan kağıtlar: ' + activeZones.map(z => `${z.name} (${zoneCards[z.id].length})`).join(', ')
+    : 'Tüm kartlar bulundu! Yeni tur için sıfırlayabilirsin.';
+
+  const ns = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs = {}) => {
+    const node = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    return node;
+  };
+
+
+  // Uydu tarzi katmanlı zemin (fotoğraf dosyası yokken)
+  const defs = el('defs');
+  const poolGrad = el('linearGradient', { id: 'poolGrad', x1: '0', y1: '0', x2: '1', y2: '1' });
+  poolGrad.append(
+    el('stop', { offset: '0%', 'stop-color': '#0ea5e9', 'stop-opacity': '0.9' }),
+    el('stop', { offset: '100%', 'stop-color': '#0369a1', 'stop-opacity': '0.95' })
+  );
+  const roofGrad = el('linearGradient', { id: 'roofGrad', x1: '0', y1: '0', x2: '0', y2: '1' });
+  roofGrad.append(
+    el('stop', { offset: '0%', 'stop-color': '#c85a4a' }),
+    el('stop', { offset: '100%', 'stop-color': '#8f3428' })
+  );
+  defs.append(poolGrad, roofGrad);
+  zonesLayer.append(defs);
+
+  zonesLayer.append(
+    el('rect', { x: 0, y: 0, width: 100, height: 136, rx: 5, fill: '#223326' }),
+    el('polygon', { points: '12,3 34,3 28,132 8,132', fill: '#353a42' }),
+    el('rect', { x: 89, y: 0, width: 11, height: 136, fill: '#4b525c' }),
+    el('line', { x1: 94.5, y1: 4, x2: 94.5, y2: 132, stroke: '#cbd5e1', 'stroke-width': '0.7', 'stroke-dasharray': '4 4', opacity: '0.6' })
+  );
+  // Otopark araç çizgileri ve ağaç kümeleri
+  for (let y = 14; y <= 118; y += 11) {
+    zonesLayer.append(el('line', { x1: 15, y1: y, x2: 24, y2: y, stroke: 'rgba(255,255,255,0.22)', 'stroke-width': '0.5' }));
+  }
+  const trees = [
+    [54,18,4.2],[66,14,3.6],[78,24,4.5],[84,38,3.8],[52,44,3.4],[85,78,4.0],[86,96,3.7],[46,112,4.3],[62,126,3.5]
+  ];
+  trees.forEach(([cx,cy,r]) => {
+    zonesLayer.append(
+      el('circle', { cx: cx+0.6, cy: cy+0.8, r, fill: 'rgba(0,0,0,0.35)' }),
+      el('circle', { cx, cy, r, fill: '#2f6f3e' }),
+      el('circle', { cx: cx-0.9, cy: cy-0.9, r: r*0.55, fill: '#438f52', opacity: '0.7' })
+    );
+  });
+
+
+  const park = data.zones.find(z => z.id === 'park');
+  if (park) {
+    const pCards = zoneCards.park || [];
+    const pg = el('g', { class: 'zone-shape' });
+    pg.addEventListener('click', () => {
+      zoneHint.textContent = pCards.length
+        ? `Park: kalan kağıtlar -> ${pCards.map(n => 'Kağıt ' + n).join(', ')}`
+        : 'Park: bu bölgede kağıt kalmadı.';
+    });
+    pg.append(
+      el('path', {
+        d: 'M 48 38 Q 74 44 84 64 Q 87 96 84 128 L 42 128 L 46 84 Z',
+        fill: pCards.length ? '#22543d' : '#1e293b',
+        stroke: '#86efac', 'stroke-width': '0.9', 'stroke-dasharray': '2.5 1.5'
+      }),
+      el('rect', { x: 71, y: 108, width: 15, height: 21, rx: 1.5, fill: '#475569', stroke: '#cbd5e1', 'stroke-width': '0.8' }),
+      el('line', { x1: 71, y1: 118.5, x2: 86, y2: 118.5, stroke: '#e2e8f0', 'stroke-width': '0.6' }),
+      el('circle', { cx: 78.5, cy: 118.5, r: 2.6, fill: 'none', stroke: '#e2e8f0', 'stroke-width': '0.6' })
+    );
+    const pt1 = el('text', { x: 56, y: 116, class: 'zone-title' }); pt1.textContent = 'Park';
+    const pt2 = el('text', { x: 56, y: 121.5, class: 'zone-sub' }); pt2.textContent = pCards.length ? `${pCards.length} kaldı` : 'Bitti ✓';
+    pg.append(pt1, pt2);
+    zonesLayer.append(pg);
+  }
+
+  const pool = data.zones.find(z => z.id === 'pool');
+  if (pool) {
+    const hCards = zoneCards.pool || [];
+    const hg = el('g', { class: 'zone-shape' });
+    hg.addEventListener('click', () => {
+      zoneHint.textContent = hCards.length
+        ? `Havuz: kalan kağıtlar -> ${hCards.map(n => 'Kağıt ' + n).join(', ')}`
+        : 'Havuz: bu bölgede kağıt kalmadı.';
+    });
+    hg.append(
+      el('polygon', {
+        points: '73,53 84,66 76,96 56,82 62,62',
+        fill: hCards.length ? 'url(#poolGrad)' : '#0f766e',
+        stroke: '#e0f2fe', 'stroke-width': '1.3'
+      }),
+      el('polygon', {
+        points: '72,58 79,67 74,89 61,80 65,65',
+        fill: hCards.length ? '#38bdf8' : '#115e59',
+        opacity: '0.65'
+      })
+    );
+    const ht1 = el('text', { x: 70, y: 74, class: 'zone-title' }); ht1.textContent = 'Havuz';
+    const ht2 = el('text', { x: 70, y: 79.5, class: 'zone-sub' }); ht2.textContent = hCards.length ? `${hCards.length} kaldı` : 'Bitti ✓';
+    hg.append(ht1, ht2);
+    zonesLayer.append(hg);
+  }
+
+  ['block_a', 'block_b', 'block_c'].forEach(id => {
+    const z = data.zones.find(item => item.id === id);
+    if (!z) return;
+    const cards = zoneCards[id] || [];
+    const hasCards = cards.length > 0;
+    const cx = z.x + z.w / 2;
+    const cy = z.y + z.h / 2;
+
+    const g = el('g', { class: 'zone-shape', transform: `rotate(${z.angle || 0} ${cx} ${cy})` });
+    g.addEventListener('click', () => {
+      zoneHint.textContent = cards.length
+        ? `${z.name}: kalan kağıtlar -> ${cards.map(n => 'Kağıt ' + n).join(', ')}`
+        : `${z.name}: bu bölgede kağıt kalmadı.`;
+    });
+
+    g.append(
+      el('rect', { x: z.x + 1.2, y: z.y + 1.6, width: z.w, height: z.h, rx: 2.5, fill: 'rgba(0,0,0,0.4)' }),
+      el('rect', {
+        x: z.x, y: z.y, width: z.w, height: z.h, rx: 2.5,
+        fill: hasCards ? 'url(#roofGrad)' : '#334155',
+        stroke: hasCards ? '#fecaca' : '#94a3b8', 'stroke-width': '1.2'
+      }),
+      el('rect', {
+        x: z.x + 6, y: z.y + 5.5, width: z.w - 12, height: z.h - 11, rx: 1.5,
+        fill: hasCards ? '#99342a' : '#1e293b', opacity: '0.75'
+      })
+    );
+
+    const t1 = el('text', { x: cx, y: cy - 0.5, class: 'zone-title' }); t1.textContent = z.name;
+    const t2 = el('text', { x: cx, y: cy + 4.8, class: 'zone-sub' }); t2.textContent = hasCards ? `${cards.length} kaldı` : 'Bitti ✓';
+    g.append(t1, t2);
+    zonesLayer.append(g);
+  });
+}
+
+function render(data) {
+  latest = data;
+  localRemaining = data.timer?.remainingSec || 0;
+  clockEl.textContent = data.timer?.endsAt ? fmt(localRemaining) : '--:--';
+
+  if (data.timer?.expired) {
+    banner.className = 'banner warn';
+    banner.textContent = 'Süre doldu! Yeni kağıt girişi kilitlendi.';
+  }
+
+  const total = data.total;
+  const count = Object.keys(data.found).length;
+  sub.textContent = `${total} kağıttan ${count} tanesi bulundu, ${total - count} tanesi saklı.`;
+  fill.style.width = (count / total * 100) + '%';
+
+  const red = data.teamScores?.red || 0;
+  const blue = data.teamScores?.blue || 0;
+  document.getElementById('redScore').textContent = red;
+  document.getElementById('blueScore').textContent = blue;
+  const sum = red + blue;
+  document.getElementById('raceRed').style.width = sum ? (red / sum * 100) + '%' : '50%';
+  document.getElementById('raceBlue').style.width = sum ? (blue / sum * 100) + '%' : '50%';
+  document.getElementById('leaderText').textContent =
+    red === blue ? 'Berabere' : red > blue ? 'Kırmızı önde!' : 'Mavi önde!';
+
+  renderMap(data);
+
+  grid.textContent = '';
+  for (let n = 1; n <= total; n++) {
+    const entry = data.found[n];
+    const zName = data.zones.find(z => z.id === data.cardZones[n])?.name || '';
+    const t = document.createElement('div');
+    t.className = 'tile' + (entry ? (entry.team === 'blue' ? ' on-blue' : ' on-red') : '');
+    const b = document.createElement('b'); b.textContent = n;
+    const s = document.createElement('span');
+    s.textContent = entry ? `${entry.player} (${entry.team === 'blue' ? 'Mavi' : 'Kırmızı'})` : zName;
+    t.append(b, s);
+    grid.append(t);
+  }
+
+  const lb = document.getElementById('leaderboard');
+  lb.textContent = '';
+  (data.leaderboard || []).forEach((row, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span>#${i + 1} <strong>${row.player}</strong> <span class="${row.team === 'blue' ? 'tag-blue' : 'tag-red'}">[${row.team === 'blue' ? 'Mavi' : 'Kırmızı'}]</span></span><strong>${row.count}</strong>`;
+    lb.append(li);
+  });
+  if (!lb.children.length) lb.innerHTML = '<li><span style="color:var(--mute)">Henüz puan yok.</span></li>';
+
+  const hl = document.getElementById('historyList');
+  hl.textContent = '';
+  (data.history || []).forEach(h => {
+    const li = document.createElement('li');
+    const timeStr = new Date(h.at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    li.innerHTML = `<span>Kağıt ${h.card} — <strong>${h.player}</strong> <span class="${h.team === 'blue' ? 'tag-blue' : 'tag-red'}">(${h.team === 'blue' ? 'Mavi' : 'Kırmızı'})</span></span><span style="color:var(--mute)">${timeStr}</span>`;
+    hl.append(li);
+  });
+  if (!hl.children.length) hl.innerHTML = '<li><span style="color:var(--mute)">Henüz kayıt yok.</span></li>';
+}
+
+async function startTimer(minutes) {
+  const key = prompt('Süre başlatmak için şifre:');
+  if (!key) return;
+  const r = await fetch('/api/timer?key=' + encodeURIComponent(key), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ minutes })
+  });
+  const j = await r.json();
+  if (!r.ok) return alert(j.error || 'Hata');
+  await refresh();
+}
+
+async function stopTimer() {
+  const key = prompt('Süreyi durdurmak için şifre:');
+  if (!key) return;
+  const r = await fetch('/api/timer/stop?key=' + encodeURIComponent(key), { method: 'POST' });
+  const j = await r.json();
+  if (!r.ok) return alert(j.error || 'Hata');
+  await refresh();
+}
+
+async function refresh() {
+  try {
+    const r = await fetch('/api/status', { cache: 'no-store' });
+    render(await r.json());
+    err.textContent = '';
+  } catch (e) {
+    err.textContent = 'Bağlantı kurulamadı, tekrar deneniyor.';
+  }
+}
+
+async function register(n) {
+  const payload = getPlayerPayload();
+  try {
+    const r = await fetch('/api/found/' + n, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+    });
+    const j = await r.json();
+    if (r.status === 423) {
+      banner.className = 'banner warn';
+      banner.textContent = 'Süre doldu! Kağıt kaydedilemedi.';
+    } else if (j.ok) {
+      navigator.vibrate?.(120);
+      banner.className = 'banner ' + (j.already ? 'old' : 'show');
+      banner.textContent = j.already ? `Kağıt ${n} daha önce bulunmuştu.` : `Kağıt ${n} bulundu! (${payload.player})`;
+    } else {
+      banner.className = 'banner old';
+      banner.textContent = 'Geçersiz kağıt.';
+    }
+  } catch (e) {
+    err.textContent = 'Kaydedilemedi, QR kodu tekrar okut.';
+  }
+  history.replaceState(null, '', location.pathname);
+}
+
+(async () => {
+  loadPlayer();
+  const k = new URLSearchParams(location.search).get('k');
+  if (k) await register(k);
+  await refresh();
+  setInterval(refresh, 3000);
+  setInterval(() => {
+    if (latest?.timer?.endsAt && localRemaining > 0) {
+      localRemaining -= 1;
+      clockEl.textContent = fmt(localRemaining);
+    }
+  }, 1000);
+})();
+</script>
+</body>
+</html>

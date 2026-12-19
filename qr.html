@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kağıt Avı - QR Kodları</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 20px 16px; color: #14213d; background: #fff; }
+  h1 { margin: 0 0 6px; font-size: 24px; }
+  p { margin: 0 0 16px; color: #555; }
+  .bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+  button { font: inherit; padding: 10px 16px; border-radius: 10px; border: 1px solid #14213d; background: #14213d; color: #fff; cursor: pointer; }
+  button.alt { background: #fff; color: #14213d; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+  .cell { border: 1px dashed #999; padding: 14px; text-align: center; break-inside: avoid; }
+  .cell b { display: block; font-size: 22px; margin-bottom: 8px; }
+  .qr { display: flex; justify-content: center; }
+  @media print { .bar, h1, p, #zoneEditor { display: none; } body { padding: 0; } }
+</style>
+</head>
+<body>
+  <h1>QR kodları</h1>
+  <p>Yazdır, kes ve her kağıdı sakla. Numaralar kağıtta da yazıyor.</p>
+  <div class="bar">
+    <button onclick="window.print()">Yazdır</button>
+    <button class="alt" onclick="resetGame()">Oyunu sıfırla</button>
+  </div>
+  <div class="grid" id="grid"></div>
+
+  <div id="zoneEditor" style="margin-top:24px;border-top:1px solid #ccc;padding-top:16px">
+    <h2>Kartların Bölgeleri</h2>
+    <div id="zoneRows"></div>
+    <button onclick="saveZones()" style="margin-top:10px">Bölgeleri Kaydet</button>
+  </div>
+
+<script>
+const base = location.origin;
+const grid = document.getElementById('grid');
+for (let n = 1; n <= 10; n++) {
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+  const b = document.createElement('b');
+  b.textContent = 'Kağıt ' + n;
+  const q = document.createElement('div');
+  q.className = 'qr';
+  cell.append(b, q);
+  grid.append(cell);
+  new QRCode(q, { text: base + '/?k=' + n, width: 160, height: 160 });
+}
+
+async function resetGame() {
+  const key = prompt('Sıfırlama şifresi:');
+  if (!key) return;
+  const r = await fetch('/api/reset?key=' + encodeURIComponent(key), { method: 'POST' });
+  alert(r.ok ? 'Sıfırlandı.' : 'Şifre yanlış.');
+}
+
+let zonesData = [], cardZonesData = {};
+(async () => {
+  const s = await (await fetch('/api/status')).json();
+  zonesData = s.zones; cardZonesData = s.cardZones;
+  const wrap = document.getElementById('zoneRows');
+  for (let n = 1; n <= s.total; n++) {
+    const row = document.createElement('div');
+    row.style.margin = '6px 0';
+    row.innerHTML = `<strong>Kağıt ${n}:</strong> `;
+    const sel = document.createElement('select');
+    sel.dataset.card = n;
+    zonesData.forEach(z => {
+      const opt = document.createElement('option');
+      opt.value = z.id; opt.textContent = z.name;
+      if (cardZonesData[n] === z.id) opt.selected = true;
+      sel.append(opt);
+    });
+    row.append(sel); wrap.append(row);
+  }
+})();
+
+async function saveZones() {
+  const key = prompt('Şifre:');
+  if (!key) return;
+  const cardZones = {};
+  document.querySelectorAll('#zoneRows select').forEach(sel => { cardZones[sel.dataset.card] = sel.value; });
+  const r = await fetch('/api/zones?key=' + encodeURIComponent(key), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key, cardZones })
+  });
+  alert(r.ok ? 'Kaydedildi.' : 'Şifre yanlış.');
+}
+</script>
+</body>
+</html>
